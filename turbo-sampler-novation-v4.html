@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turbo Sampler — Acapella Slicer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-void:#141317;
+    --panel:#1d1c21;
+    --panel-inset:#0e0d10;
+    --pad-face:#232228;
+    --pad-edge:#37353d;
+    --amber:#ff7a1a;
+    --amber-dim:#7a3d10;
+    --cyan:#2be6c8;
+    --cyan-dim:#0e5c52;
+    --text-warm:#ece6da;
+    --text-dim:#8d8a94;
+    --danger:#e5484d;
+    --green:#39d67a;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:radial-gradient(ellipse at top, #1c1b20 0%, var(--bg-void) 60%);
+    color:var(--text-warm);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    padding:28px 16px 60px;
+    display:flex;
+    justify-content:center;
+  }
+  .unit{
+    width:100%;max-width:960px;
+    background:linear-gradient(180deg,#232228 0%, #1a191d 100%);
+    border-radius:14px;border:1px solid #000;
+    box-shadow:0 0 0 1px #3a3840 inset, 0 30px 60px -20px rgba(0,0,0,.7), 0 2px 0 rgba(255,255,255,.03) inset;
+    padding:18px;
+  }
+  .topstrip{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid #000;margin-bottom:16px;}
+  .brand{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:22px;letter-spacing:2px;text-transform:uppercase;color:var(--text-warm);}
+  .brand span{color:var(--amber);}
+  .leds{display:flex;gap:16px;align-items:center;}
+  .led-item{display:flex;align-items:center;gap:6px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;}
+  .led{width:8px;height:8px;border-radius:50%;background:#3a3840;box-shadow:0 0 0 2px #0e0d10 inset;transition:.2s;}
+  .led.on-green{background:var(--green);box-shadow:0 0 8px var(--green), 0 0 0 2px #0e0d10 inset;}
+  .led.on-amber{background:var(--amber);box-shadow:0 0 8px var(--amber), 0 0 0 2px #0e0d10 inset;}
+
+  .dropzone{background:var(--panel-inset);border:2px dashed #3a3840;border-radius:10px;padding:50px 20px;text-align:center;cursor:pointer;transition:.2s;}
+  .dropzone:hover, .dropzone.drag{border-color:var(--amber); background:#161418;}
+  .dropzone h3{font-family:'Barlow Condensed',sans-serif;font-size:24px;text-transform:uppercase;letter-spacing:1px;margin:0 0 6px;}
+  .dropzone p{color:var(--text-dim);font-size:13px;margin:4px 0 0;}
+  .dropzone input{display:none;}
+
+  .panel-label{font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dim);margin:0 0 8px 2px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;}
+
+  .trackbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;background:var(--panel);border-radius:8px;padding:10px 14px;margin-bottom:14px;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-dim);}
+  .trackbar strong{color:var(--text-warm);font-weight:500;}
+  .trackbar .right{display:flex;align-items:center;gap:10px;}
+  .trackbar button{background:none;border:1px solid #3a3840;color:var(--text-dim);padding:5px 10px;border-radius:6px;font-family:'Inter',sans-serif;font-size:11.5px;cursor:pointer;}
+  .trackbar button:hover{border-color:var(--amber);color:var(--amber);}
+  .play-btn{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%!important;background:var(--amber)!important;color:#1a1408!important;border:none!important;font-size:13px;padding:0!important;}
+  .play-btn:hover{background:#ff8c3d!important;color:#1a1408!important;}
+
+  .scope-wrap{background:var(--panel);border-radius:10px;padding:14px;margin-bottom:14px;box-shadow: 0 0 0 1px #000 inset;}
+  .zoom-controls{display:flex;align-items:center;gap:6px;}
+  .zoom-controls button{background:var(--panel-inset);border:1px solid #3a3840;color:var(--text-warm);width:22px;height:22px;border-radius:5px;cursor:pointer;font-size:12px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0;}
+  .zoom-controls button:hover{border-color:var(--cyan);color:var(--cyan);}
+  .zoom-controls span{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--text-dim);min-width:34px;text-align:center;}
+
+  .scope{position:relative;background:var(--panel-inset);border-radius:6px;height:150px;overflow-x:auto;overflow-y:hidden;box-shadow:0 0 0 1px #000 inset;user-select:none;}
+  .scope-inner{position:relative;height:100%;}
+  .scope-inner canvas{display:block;height:100%;}
+  .playhead{position:absolute;top:0;bottom:0;width:2px;background:var(--cyan);box-shadow:0 0 6px var(--cyan);pointer-events:none;display:none;}
+  .seg-band{position:absolute;top:0;bottom:0;background:rgba(255,122,26,.14);border-left:2px solid var(--amber);border-right:2px solid var(--amber);}
+  .seg-band .handle{position:absolute;top:0;bottom:0;width:18px;cursor:ew-resize;touch-action:none;}
+  .seg-band .handle.left{left:-5px;}
+  .seg-band .handle.right{right:-5px;}
+  .seg-band .tag{position:absolute;top:3px;left:4px;font-family:'JetBrains Mono',monospace;font-size:9.5px;color:var(--amber);background:rgba(14,13,16,.75);padding:1px 4px;border-radius:3px;white-space:nowrap;pointer-events:none;}
+  .seg-band .del{position:absolute;top:2px;right:2px;width:15px;height:15px;border-radius:3px;background:rgba(14,13,16,.75);color:var(--danger);border:none;font-size:11px;line-height:15px;text-align:center;cursor:pointer;padding:0;}
+  .scope-hint{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-dim);margin-top:8px;}
+
+  .controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;background:var(--panel);border-radius:10px;padding:16px;margin-bottom:14px;}
+  .ctrl label{display:flex;justify-content:space-between;font-size:11px;color:var(--text-dim);font-family:'JetBrains Mono',monospace;margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px;}
+  .ctrl label b{color:var(--cyan);font-weight:500;}
+  input[type=range]{-webkit-appearance:none;width:100%;height:4px;border-radius:2px;background:#37353d;outline:none;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--amber);cursor:pointer;box-shadow:0 0 6px rgba(255,122,26,.6);}
+  input[type=number]{background:var(--panel-inset);border:1px solid #3a3840;color:var(--text-warm);border-radius:6px;padding:6px 8px;width:70px;font-family:'JetBrains Mono',monospace;font-size:12px;}
+  .reanalyze{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  .btn{background:var(--amber);color:#1a1408;border:none;border-radius:7px;padding:9px 16px;font-weight:600;font-size:13px;cursor:pointer;font-family:'Inter',sans-serif;}
+  .btn:hover{background:#ff8c3d;}
+  .btn.secondary{background:none;border:1px solid #3a3840;color:var(--text-warm);}
+  .btn.secondary:hover{border-color:var(--cyan);color:var(--cyan);}
+  .btn:disabled{opacity:.4;cursor:not-allowed;}
+
+  /* --- FX rack --- */
+  .fx-rack{background:var(--panel);border-radius:10px;padding:16px;margin-bottom:14px;}
+  .fx-row{display:flex;gap:26px;align-items:flex-end;flex-wrap:wrap;}
+  .fx-strip{display:flex;flex-direction:column;align-items:center;gap:8px;}
+  .fx-strip .fx-name{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--text-dim);}
+  .fx-strip .fx-val{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--cyan);}
+  .fader-vertical-wrap{height:130px;width:40px;display:flex;align-items:center;justify-content:center;background:var(--panel-inset);border-radius:8px;box-shadow:0 0 0 1px #000 inset;}
+  .fader-vertical{width:110px;transform:rotate(-90deg);}
+  .fader-vertical::-webkit-slider-thumb{width:20px;height:14px;border-radius:3px;background:var(--amber);}
+  .knob-wrap{height:130px;width:66px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--panel-inset);border-radius:8px;box-shadow:0 0 0 1px #000 inset;padding:10px 0;}
+  .knob-slider{width:90px;transform:rotate(-90deg);}
+  .knob-slider::-webkit-slider-thumb{width:16px;height:16px;border-radius:50%;background:var(--cyan);box-shadow:0 0 6px rgba(43,230,200,.6);}
+  .fx-divider{width:1px;align-self:stretch;background:#37353d;margin:0 4px;}
+
+  .bankbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px;}
+  .bank-switch{display:flex;align-items:center;gap:10px;}
+  .bank-switch button{background:var(--panel);border:1px solid #3a3840;color:var(--text-warm);width:30px;height:30px;border-radius:6px;cursor:pointer;font-size:14px;}
+  .bank-switch button:hover{border-color:var(--amber);color:var(--amber);}
+  .bank-label{font-family:'Barlow Condensed',sans-serif;font-size:18px;letter-spacing:1px;text-transform:uppercase;}
+  .bank-label span{color:var(--amber);}
+
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+  .pad{position:relative;aspect-ratio:1.15/1;background:linear-gradient(160deg,var(--pad-face),#1a191e);border:2px solid var(--pad-edge);border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.5), 0 1px 0 rgba(255,255,255,.03) inset;transition:transform .05s;--pad-color:#37353d;}
+  .pad.assigned{border-color:var(--pad-color);}
+  .pad.assigned .num, .pad.assigned .dur{color:#fff;}
+  .pad.assign-target{animation:pulseAssign 1s infinite;cursor:pointer;}
+  @keyframes pulseAssign{0%,100%{box-shadow:0 0 0 2px var(--cyan);}50%{box-shadow:0 0 0 2px var(--cyan), 0 0 14px rgba(43,230,200,.7);}}
+
+  .rec-panel{background:var(--panel);border-radius:10px;padding:16px;margin-bottom:14px;}
+  .rec-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+  .rec-btn{width:52px;height:52px;border-radius:50%;border:none;background:var(--danger);color:#fff;font-size:18px;cursor:pointer;flex-shrink:0;box-shadow:0 0 0 3px rgba(229,72,77,.25);}
+  .rec-btn.recording{animation:recPulse 1s infinite;}
+  @keyframes recPulse{0%,100%{box-shadow:0 0 0 3px rgba(229,72,77,.35);}50%{box-shadow:0 0 0 8px rgba(229,72,77,.15);}}
+  .rec-timer{font-family:'JetBrains Mono',monospace;font-size:14px;color:var(--text-warm);min-width:60px;}
+  .rec-hint{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--text-dim);}
+  .assign-banner{display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:rgba(43,230,200,.1);border:1px solid var(--cyan);border-radius:8px;padding:8px 12px;margin-top:10px;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--cyan);}
+  .pad .num{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim);}
+  .pad .dur{font-family:'JetBrains Mono',monospace;font-size:9.5px;color:var(--text-dim);margin-top:3px;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .pad .key{position:absolute;top:6px;right:8px;font-family:'JetBrains Mono',monospace;font-size:9px;color:#55525c;}
+  .pad .gear{position:absolute;top:4px;left:4px;width:18px;height:18px;border-radius:4px;background:rgba(0,0,0,.35);border:none;color:var(--text-dim);font-size:10px;cursor:pointer;line-height:18px;padding:0;}
+  .pad .gear:hover{color:var(--cyan);}
+  .pad.empty{opacity:.35;cursor:default;}
+  .pad.hit{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.5), 0 0 18px var(--pad-color);border-color:var(--pad-color);}
+  .pad.hit .num{color:var(--pad-color);}
+
+  .footer-hint{margin-top:16px;font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--text-dim);text-align:center;line-height:1.6;}
+
+  /* --- Pad edit modal --- */
+  .modal-overlay{position:fixed;inset:0;background:rgba(8,7,9,.72);display:none;align-items:center;justify-content:center;z-index:50;padding:20px;}
+  .modal-overlay.open{display:flex;}
+  .modal-box{background:var(--panel);border-radius:12px;padding:20px;width:100%;max-width:420px;box-shadow:0 20px 50px rgba(0,0,0,.6);border:1px solid #3a3840;}
+  .modal-box h4{font-family:'Barlow Condensed',sans-serif;font-size:20px;letter-spacing:1px;text-transform:uppercase;margin:0 0 12px;}
+  .modal-section{margin-bottom:16px;}
+  .modal-section .lbl{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;}
+  .seg-pick-list{display:flex;flex-wrap:wrap;gap:6px;max-height:120px;overflow-y:auto;}
+  .seg-pick{background:var(--panel-inset);border:1px solid #3a3840;color:var(--text-warm);border-radius:6px;padding:5px 9px;font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer;}
+  .seg-pick:hover{border-color:var(--amber);color:var(--amber);}
+  .seg-pick.current{border-color:var(--amber);background:rgba(255,122,26,.15);color:var(--amber);}
+  .color-swatches{display:flex;gap:10px;}
+  .swatch{width:28px;height:28px;border-radius:50%;cursor:pointer;border:2px solid transparent;}
+  .swatch.selected{border-color:#fff;}
+  .modal-footer{display:flex;justify-content:space-between;gap:10px;margin-top:6px;}
+  .file-upload-btn{display:inline-block;background:none;border:1px solid #3a3840;color:var(--text-warm);padding:7px 12px;border-radius:6px;font-size:12px;cursor:pointer;font-family:'Inter',sans-serif;}
+  .file-upload-btn:hover{border-color:var(--cyan);color:var(--cyan);}
+</style>
+</head>
+<body>
+<div class="unit">
+
+  <div class="topstrip">
+    <div class="brand">TURBO <span>SAMPLER</span></div>
+    <div class="leds">
+      <div class="led-item"><div class="led" id="ledAudio"></div>AUDIO</div>
+      <div class="led-item"><div class="led" id="ledMidi"></div>MIDI</div>
+    </div>
+  </div>
+
+  <div id="resumeBanner" style="display:none;background:var(--panel);border:1px solid var(--cyan);border-radius:8px;padding:10px 14px;margin-bottom:12px;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+    <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--text-dim);">Ultima piesă salvată: <strong id="resumeFilename" style="color:var(--text-warm);"></strong></span>
+    <div style="display:flex;gap:8px;">
+      <button class="btn" id="resumeBtn" style="padding:6px 12px;font-size:12px;">Continuă</button>
+      <button class="btn secondary" id="resumeDismissBtn" style="padding:6px 12px;font-size:12px;">Șterge din memorie</button>
+    </div>
+  </div>
+  <div class="dropzone" id="dropzone">
+    <h3>Încarcă acapella</h3>
+    <p>Trage fișierul aici sau apasă pentru a alege (MP3 / WAV) — un singur fișier cu pauze între versuri</p>
+    <input type="file" id="audioInput" accept="audio/*">
+  </div>
+  <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim);">
+    <input type="checkbox" id="vocalExtractToggle" style="width:14px;height:14px;">
+    Încearcă să extragă doar vocea (experimental, centru stereo — doar fișiere stereo, nu e separare AI perfectă)
+  </label>
+  <div id="vocalProcessingMsg" style="display:none;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--cyan);margin-top:6px;">Se procesează extragerea vocii…</div>
+
+  <div class="trackbar" id="trackbar" style="display:none;">
+    <div class="right">
+      <button class="play-btn" id="playTrackBtn">▶</button>
+      <div>Fișier: <strong id="fileName">—</strong> · Durată: <strong id="fileDur">—</strong> · Segmente: <strong id="segCount">0</strong></div>
+    </div>
+    <button id="reloadBtn">Încarcă altă piesă</button>
+  </div>
+
+  <div class="scope-wrap" id="scopeWrap" style="display:none;">
+    <div class="panel-label">
+      <span>Waveform / Editor tăieturi</span>
+      <div class="zoom-controls">
+        <button id="zoomOut">−</button><span id="zoomLabel">1×</span><button id="zoomIn">+</button>
+        <button id="zoomFit" title="Potrivește pe ecran">Fit</button>
+      </div>
+    </div>
+    <div class="scope" id="scope">
+      <div class="scope-inner" id="scopeInner">
+        <canvas id="waveCanvas" width="1200" height="150"></canvas>
+        <div id="bandsLayer"></div>
+        <div class="playhead" id="playhead"></div>
+      </div>
+    </div>
+    <div class="scope-hint">Click pe zonă liberă = adaugă segment · trage marginile ambră = corectează · × = șterge</div>
+  </div>
+
+  <div class="controls" id="controls" style="display:none;">
+    <div class="ctrl"><label>Prag tăcere <b id="valThresh">-38 dB</b></label><input type="range" id="thresh" min="-60" max="-15" value="-38" step="1"></div>
+    <div class="ctrl"><label>Durată minimă pauză <b id="valMinSil">150 ms</b></label><input type="range" id="minSil" min="60" max="600" value="150" step="10"></div>
+    <div class="ctrl"><label>Durată minimă segment <b id="valMinSeg">250 ms</b></label><input type="range" id="minSeg" min="100" max="1000" value="250" step="50"></div>
+    <div class="ctrl"><label>Volum master <b id="valVol">80%</b></label><input type="range" id="vol" min="0" max="100" value="80" step="1"></div>
+    <div class="reanalyze">
+      <button class="btn" id="analyzeBtn">↻ Detectează automat</button>
+      <button class="btn secondary" id="resetEditsBtn">Anulează editările manuale</button>
+      <button class="btn secondary" id="resetAssignBtn">Resetează atribuiri pad-uri</button>
+      <label style="display:flex;align-items:center;gap:8px;color:var(--text-dim);font-family:'JetBrains Mono',monospace;font-size:11px;">Notă MIDI start pad 1<input type="number" id="midiStart" value="36" min="0" max="120"></label>
+    </div>
+  </div>
+
+  <!-- FX RACK -->
+  <div class="fx-rack">
+    <div class="panel-label"><span>FX Ieșire Sample (pe out la pad)</span><button class="btn secondary" id="fxResetBtn" style="padding:4px 10px;font-size:11px;">↺ Reset FX</button></div>
+    <div class="fx-row">
+      <div class="fx-strip">
+        <div class="fx-val" id="valDelaySend">0%</div>
+        <div class="fader-vertical-wrap"><input type="range" id="delaySend" class="fader-vertical" min="0" max="100" value="0" step="1"></div>
+        <div class="fx-name">Delay Send</div>
+      </div>
+      <div class="fx-strip">
+        <div class="fx-val" id="valReverbSend">0%</div>
+        <div class="fader-vertical-wrap"><input type="range" id="reverbSend" class="fader-vertical" min="0" max="100" value="0" step="1"></div>
+        <div class="fx-name">Reverb Send</div>
+      </div>
+      <div class="fx-divider"></div>
+      <div class="fx-strip">
+        <div class="fx-val" id="valChorus">0%</div>
+        <div class="knob-wrap"><input type="range" id="chorusKnob" class="knob-slider" min="0" max="100" value="0" step="1"></div>
+        <div class="fx-name">Chorus / Stadion</div>
+      </div>
+      <div class="fx-strip">
+        <div class="fx-val" id="valPitch">0 st</div>
+        <div class="knob-wrap"><input type="range" id="pitchKnob" class="knob-slider" min="-12" max="12" value="0" step="1"></div>
+        <div class="fx-name">Pitch ±12</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RECORDER -->
+  <div class="rec-panel">
+    <div class="panel-label"><span>Recorder rapid (max 10s) — pentru tag-uri/hype vocal</span></div>
+    <div class="rec-row">
+      <button class="rec-btn" id="recBtn">●</button>
+      <div class="rec-timer" id="recTimer">0.0 / 10s</div>
+      <div class="rec-hint">Apasă pentru a înregistra din microfon, apoi alege pad-ul pe care se atribuie (culoare roșie automat)</div>
+    </div>
+    <div class="assign-banner" id="assignBanner">
+      <span id="assignBannerText">Atribuire activă — apasă pe un pad</span>
+      <button class="btn secondary" id="assignCancelBtn" style="padding:5px 10px;font-size:11px;">Renunță</button>
+    </div>
+  </div>
+
+  <div id="padSection">
+    <div class="bankbar">
+      <div class="bank-switch"><button id="bankPrev">‹</button><div class="bank-label">Bank <span id="bankLetter">A</span></div><button id="bankNext">›</button></div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim);" id="bankRange">pad-uri 1–16 din 0</div>
+    </div>
+    <div class="grid" id="padGrid"></div>
+  </div>
+
+  <!-- MIX PLAYER — track/mix complet, fără nicio procesare, redare în paralel cu pad-urile -->
+  <div class="rec-panel" style="margin-top:14px;">
+    <div class="panel-label"><span>Mix / Track complet (fără procesare — redare directă)</span></div>
+    <div class="dropzone" id="mixDropzone" style="padding:22px 16px;">
+      <h3 style="font-size:18px;">Încarcă mixul tău</h3>
+      <p>Fără tăiere, fără efecte — doar redare simplă, sub pad-uri. Acceptă fișiere mari (chiar și 2 ore+)</p>
+      <input type="file" id="mixInput" accept="audio/*">
+    </div>
+    <div id="mixPlayerBar" style="display:none;margin-top:12px;">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <button class="play-btn" id="mixPlayBtn">▶</button>
+        <button class="btn secondary" id="mixStopBtn" style="padding:8px 14px;">■ Stop</button>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-dim);" id="mixFileName">—</div>
+        <button class="trackbar" style="background:none;border:1px solid #3a3840;color:var(--text-dim);padding:5px 10px;border-radius:6px;font-size:11.5px;cursor:pointer;margin-left:auto;" id="mixReloadBtn">Încarcă alt mix</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim);" id="mixTimeCur">0:00</span>
+        <input type="range" id="mixSeek" min="0" max="100" value="0" step="0.1" style="flex:1;">
+        <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim);" id="mixTimeDur">0:00</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:8px;">
+        <span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--text-dim);">VOL</span>
+        <input type="range" id="mixVol" min="0" max="100" value="90" step="1" style="width:120px;">
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-hint">Conectează Novation Launchkey 25 pentru redare live · fallback tastatură: 1 2 3 4 · Q W E R · A S D F · Z X C V · ⚙ pe pad = alege sample / culoare</div>
+</div>
+
+<!-- PAD EDIT MODAL -->
+<div class="modal-overlay" id="padModal">
+  <div class="modal-box">
+    <h4 id="modalTitle">Editează Pad</h4>
+    <div class="modal-section">
+      <div class="lbl">Alege segment detectat</div>
+      <div class="seg-pick-list" id="segPickList"></div>
+    </div>
+    <div class="modal-section">
+      <div class="lbl">Sau încarcă fișier propriu pentru acest buton</div>
+      <label class="file-upload-btn">Alege fișier<input type="file" id="padFileInput" accept="audio/*" style="display:none;"></label>
+      <span id="padFileName" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim);margin-left:8px;"></span>
+    </div>
+    <div class="modal-section">
+      <div class="lbl">Sau înregistrează direct (max 10s)</div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button class="file-upload-btn" id="recStartBtn" style="border-color:#ff3b3b;color:#ff3b3b;">🔴 REC</button>
+        <button class="file-upload-btn" id="recStopBtn" style="display:none;border-color:#ff3b3b;color:#ff3b3b;">⏹ Stop</button>
+        <span id="recStatus" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim);"></span>
+      </div>
+    </div>
+    <div class="modal-section" id="colorSection">
+      <div class="lbl">Culoare pad</div>
+      <div class="color-swatches" id="colorSwatches"></div>
+    </div>
+    <div class="modal-section" id="colorAutoNote" style="display:none;">
+      <div class="lbl">Culoare automată</div>
+      <div id="colorAutoText" style="font-family:'JetBrains Mono',monospace;font-size:11.5px;"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn secondary" id="padResetBtn">Resetează la automat</button>
+      <button class="btn" id="padCloseBtn">Închide</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+const masterGain = audioCtx.createGain();
+masterGain.gain.value = 0.8;
+masterGain.connect(audioCtx.destination);
+
+// ---------- FX graph ----------
+function createReverbImpulse(duration, decay){
+  const rate = audioCtx.sampleRate;
+  const length = Math.floor(rate*duration);
+  const impulse = audioCtx.createBuffer(2, length, rate);
+  for (let ch=0; ch<2; ch++){
+    const data = impulse.getChannelData(ch);
+    for (let i=0;i<length;i++) data[i] = (Math.random()*2-1) * Math.pow(1-i/length, decay);
+  }
+  return impulse;
+}
+const reverbNode = audioCtx.createConvolver();
+reverbNode.buffer = createReverbImpulse(2.6, 2.2);
+const reverbOutGain = audioCtx.createGain(); reverbOutGain.gain.value = 0.9;
+reverbNode.connect(reverbOutGain); reverbOutGain.connect(masterGain);
+
+const delayNode = audioCtx.createDelay(2.0); delayNode.delayTime.value = 0.32;
+const delayFeedback = audioCtx.createGain(); delayFeedback.gain.value = 0.36;
+delayNode.connect(delayFeedback); delayFeedback.connect(delayNode);
+const delayOutGain = audioCtx.createGain(); delayOutGain.gain.value = 0.85;
+delayNode.connect(delayOutGain); delayOutGain.connect(masterGain);
+
+const chorusInput = audioCtx.createGain();
+const chorusOutGain = audioCtx.createGain(); chorusOutGain.gain.value = 0.9;
+function createChorusVoice(baseDelay, lfoRate, lfoDepth, pan){
+  const delay = audioCtx.createDelay(0.08);
+  delay.delayTime.value = baseDelay;
+  const lfo = audioCtx.createOscillator();
+  lfo.frequency.value = lfoRate;
+  const lfoGain = audioCtx.createGain();
+  lfoGain.gain.value = lfoDepth;
+  lfo.connect(lfoGain); lfoGain.connect(delay.delayTime); lfo.start();
+  let out = delay;
+  if (audioCtx.createStereoPanner){
+    const panner = audioCtx.createStereoPanner();
+    panner.pan.value = pan;
+    delay.connect(panner);
+    out = panner;
+  }
+  chorusInput.connect(delay);
+  out.connect(chorusOutGain);
+}
+createChorusVoice(0.020, 0.55, 0.006, -0.6);
+createChorusVoice(0.026, 0.42, 0.007, 0.6);
+createChorusVoice(0.017, 0.75, 0.004, 0);
+chorusOutGain.connect(masterGain);
+
+let audioBuffer = null;
+let segments = [];
+let currentBank = 0;
+const PADS_PER_BANK = 16;
+const KEY_MAP = ['1','2','3','4','q','w','e','r','a','s','d','f','z','x','c','v'];
+const BASE_WIDTH = 1200;
+let zoomLevel = 1;
+
+const PAD_COLORS = ['#ff7a1a','#2be6c8','#ff4fa3','#5cff8a','#4fa8ff','#ffe14f'];
+const REC_COLOR = '#e5484d';
+const UPLOAD_COLOR = '#4fa8ff';
+let padOverride = {};  // globalIndex -> {type:'segment', index} | {type:'file', buffer, name}
+let padColor = {};     // globalIndex -> hex color
+let pendingAssignment = null; // {buffer, name, color} în așteptare să fie atribuit pe un pad
+
+let sendDelayVal = 0, sendReverbVal = 0, chorusVal = 0, pitchSemitones = 0;
+
+// ---------- DOM refs ----------
+const dropzone = document.getElementById('dropzone');
+const audioInput = document.getElementById('audioInput');
+const trackbar = document.getElementById('trackbar');
+const fileNameEl = document.getElementById('fileName');
+const fileDurEl = document.getElementById('fileDur');
+const segCountEl = document.getElementById('segCount');
+const reloadBtn = document.getElementById('reloadBtn');
+const playTrackBtn = document.getElementById('playTrackBtn');
+const scopeWrap = document.getElementById('scopeWrap');
+const scope = document.getElementById('scope');
+const scopeInner = document.getElementById('scopeInner');
+const waveCanvas = document.getElementById('waveCanvas');
+const bandsLayer = document.getElementById('bandsLayer');
+const playhead = document.getElementById('playhead');
+const controlsEl = document.getElementById('controls');
+const padGrid = document.getElementById('padGrid');
+const bankLetter = document.getElementById('bankLetter');
+const bankRange = document.getElementById('bankRange');
+const ledAudio = document.getElementById('ledAudio');
+const ledMidi = document.getElementById('ledMidi');
+const zoomLabel = document.getElementById('zoomLabel');
+
+const threshInput = document.getElementById('thresh');
+const minSilInput = document.getElementById('minSil');
+const minSegInput = document.getElementById('minSeg');
+const volInput = document.getElementById('vol');
+const midiStartInput = document.getElementById('midiStart');
+
+// ---------- Persistență locală (IndexedDB) ----------
+const DB_NAME = 'turboSamplerDB', STORE_NAME = 'files';
+function openDB(){
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => { req.result.createObjectStore(STORE_NAME); };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function saveLastTrack(arrayBuffer, filename){
+  try{
+    const db = await openDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put({ arrayBuffer, filename }, 'lastTrack');
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+    });
+  }catch(e){ console.warn('Nu am putut salva piesa local:', e); }
+}
+async function loadLastTrack(){
+  try{
+    const db = await openDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).get('lastTrack');
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  }catch(e){ return null; }
+}
+async function clearLastTrack(){
+  try{
+    const db = await openDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).delete('lastTrack');
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+    });
+  }catch(e){}
+}
+
+// ---------- Upload handling ----------
+dropzone.addEventListener('click', () => audioInput.click());
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+dropzone.addEventListener('drop', e => { e.preventDefault(); dropzone.classList.remove('drag'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+audioInput.addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+reloadBtn.addEventListener('click', () => {
+  stopTrack();
+  audioBuffer = null; segments = []; zoomLevel = 1; padOverride = {}; padColor = {};
+  trackbar.style.display = 'none'; scopeWrap.style.display = 'none'; controlsEl.style.display = 'none';
+  renderPads(); audioInput.value = '';
+});
+
+async function extractVocalApprox(buffer){
+  if (buffer.numberOfChannels < 2) return buffer; // nu are sens fără stereo
+  const L = buffer.getChannelData(0), R = buffer.getChannelData(1);
+  const len = buffer.length;
+  const offlineCtx = new OfflineAudioContext(1, len, buffer.sampleRate);
+  const centerBuffer = offlineCtx.createBuffer(1, len, buffer.sampleRate);
+  const data = centerBuffer.getChannelData(0);
+  for (let i=0;i<len;i++) data[i] = (L[i]+R[i])/2; // centru stereo ~ voce + orice altceva centrat
+  const src = offlineCtx.createBufferSource();
+  src.buffer = centerBuffer;
+  const hp = offlineCtx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=150; hp.Q.value=0.7; // taie bas/kick
+  const presence = offlineCtx.createBiquadFilter(); presence.type='peaking'; presence.frequency.value=2800; presence.gain.value=4; presence.Q.value=1; // accentuează claritatea vocală
+  const lp = offlineCtx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=9000; lp.Q.value=0.7; // taie hi-hat/cinele
+  src.connect(hp); hp.connect(presence); presence.connect(lp); lp.connect(offlineCtx.destination);
+  src.start(0);
+  return await offlineCtx.startRendering();
+}
+
+async function loadFile(file, opts={}){
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  stopTrack();
+  const arrayBuffer = await file.arrayBuffer();
+  const rawForDecode = arrayBuffer.slice(0);
+  let decoded = await audioCtx.decodeAudioData(rawForDecode);
+  const wantVocal = document.getElementById('vocalExtractToggle').checked;
+  if (wantVocal){
+    document.getElementById('vocalProcessingMsg').style.display = 'block';
+    decoded = await extractVocalApprox(decoded);
+    document.getElementById('vocalProcessingMsg').style.display = 'none';
+  }
+  audioBuffer = decoded;
+  ledAudio.classList.add('on-green');
+  fileNameEl.textContent = file.name;
+  fileDurEl.textContent = formatTime(audioBuffer.duration);
+  trackbar.style.display = 'flex'; scopeWrap.style.display = 'block'; controlsEl.style.display = 'grid';
+  zoomLevel = 1; updateZoomLabel(); setCanvasWidth(); drawWaveform(); runAnalysis();
+  if (!opts.fromMemory) saveLastTrack(arrayBuffer, file.name).catch(()=>{});
+}
+function formatTime(sec){ const m = Math.floor(sec/60); const s = (sec % 60).toFixed(1); return `${m}:${s.padStart(4,'0')}`; }
+
+// ---------- Zoom ----------
+function setCanvasWidth(){
+  const w = Math.round(BASE_WIDTH * zoomLevel);
+  waveCanvas.width = w; waveCanvas.style.width = w + 'px'; scopeInner.style.width = w + 'px';
+}
+function updateZoomLabel(){ zoomLabel.textContent = zoomLevel.toFixed(1) + '×'; }
+document.getElementById('zoomIn').onclick = () => { if (!audioBuffer) return; zoomLevel = Math.min(12, +(zoomLevel*1.5).toFixed(2)); applyZoom(); };
+document.getElementById('zoomOut').onclick = () => { if (!audioBuffer) return; zoomLevel = Math.max(1, +(zoomLevel/1.5).toFixed(2)); applyZoom(); };
+document.getElementById('zoomFit').onclick = () => { if (!audioBuffer) return; zoomLevel = 1; applyZoom(); };
+function applyZoom(){ updateZoomLabel(); setCanvasWidth(); drawWaveform(); renderBands(); updatePlayheadPosition(); }
+
+// ---------- Waveform ----------
+function drawWaveform(){
+  if (!audioBuffer) return;
+  const ctx = waveCanvas.getContext('2d');
+  const w = waveCanvas.width, h = waveCanvas.height;
+  ctx.clearRect(0,0,w,h);
+  const ch0 = audioBuffer.getChannelData(0);
+  let mono = ch0;
+  if (audioBuffer.numberOfChannels > 1){
+    const ch1 = audioBuffer.getChannelData(1);
+    mono = new Float32Array(ch0.length);
+    for (let i=0;i<ch0.length;i++) mono[i] = (ch0[i]+ch1[i])/2;
+  }
+  const step = Math.max(1, Math.ceil(mono.length / w));
+  ctx.strokeStyle = 'rgba(43,230,200,0.9)'; ctx.lineWidth = 1;
+  const mid = h/2;
+  for (let x=0; x<w; x++){
+    let min=1.0, max=-1.0;
+    const start = x*step, end = Math.min(start+step, mono.length);
+    for (let i=start;i<end;i++){ const v = mono[i]; if (v<min) min=v; if (v>max) max=v; }
+    if (start>=end){ min=0; max=0; }
+    ctx.beginPath(); ctx.moveTo(x, mid + min*mid*0.92); ctx.lineTo(x, mid + max*mid*0.92); ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
+}
+
+// ---------- Silence-based segment detection ----------
+function detectSegments(buffer, thresholdDb, minSilenceMs, minSegmentMs){
+  const sr = buffer.sampleRate;
+  const ch0 = buffer.getChannelData(0);
+  let mono = ch0;
+  if (buffer.numberOfChannels > 1){
+    const ch1 = buffer.getChannelData(1);
+    mono = new Float32Array(ch0.length);
+    for (let i=0;i<ch0.length;i++) mono[i] = (ch0[i]+ch1[i])/2;
+  }
+  const winSize = Math.max(1, Math.floor(sr*0.02));
+  const numWindows = Math.ceil(mono.length/winSize);
+  const isSilence = new Array(numWindows);
+  for (let wI=0; wI<numWindows; wI++){
+    const start = wI*winSize, end = Math.min(start+winSize, mono.length);
+    let sum=0; for (let i=start;i<end;i++) sum += mono[i]*mono[i];
+    const rms = Math.sqrt(sum/(end-start));
+    const db = rms>0 ? 20*Math.log10(rms) : -100;
+    isSilence[wI] = db < thresholdDb;
+  }
+  const minSilenceWindows = Math.max(1, Math.ceil((minSilenceMs/1000)*sr/winSize));
+  const rawSegments = []; let segStart = null; let w = 0;
+  while (w < numWindows){
+    if (!isSilence[w]){ if (segStart === null) segStart = w; w++; }
+    else {
+      const runStart = w;
+      while (w < numWindows && isSilence[w]) w++;
+      const runLen = w - runStart;
+      if (runLen >= minSilenceWindows){ if (segStart !== null){ rawSegments.push([segStart, runStart]); segStart = null; } }
+    }
+  }
+  if (segStart !== null) rawSegments.push([segStart, numWindows]);
+  const minSegSec = minSegmentMs/1000;
+  return rawSegments.map(([s,e]) => ({ start: s*winSize/sr, end: Math.min(e*winSize/sr, buffer.duration) }))
+    .filter(seg => (seg.end - seg.start) >= minSegSec);
+}
+
+function runAnalysis(){
+  if (!audioBuffer) return;
+  segments = detectSegments(audioBuffer, parseFloat(threshInput.value), parseFloat(minSilInput.value), parseFloat(minSegInput.value));
+  currentBank = 0;
+  renderBands(); renderPads();
+}
+
+// ---------- Segment bands ----------
+let dragState = null;
+function renderBands(){
+  bandsLayer.innerHTML = '';
+  if (!audioBuffer) { segCountEl.textContent = 0; return; }
+  segments.sort((a,b)=>a.start-b.start);
+  const dur = audioBuffer.duration;
+  segments.forEach((seg, idx) => {
+    const band = document.createElement('div');
+    band.className = 'seg-band';
+    band.style.left = (seg.start/dur)*100 + '%';
+    band.style.width = ((seg.end-seg.start)/dur)*100 + '%';
+    const tag = document.createElement('div'); tag.className = 'tag';
+    tag.textContent = `#${idx+1} · ${((seg.end-seg.start)*1000).toFixed(0)}ms`;
+    band.appendChild(tag);
+    const del = document.createElement('button'); del.className = 'del'; del.textContent = '×';
+    del.onclick = (e) => { e.stopPropagation(); segments.splice(idx,1); renderBands(); renderPads(); };
+    band.appendChild(del);
+    const hL = document.createElement('div'); hL.className = 'handle left';
+    hL.onpointerdown = (e) => { e.stopPropagation(); e.preventDefault(); try{hL.setPointerCapture(e.pointerId);}catch(err){} dragState = {index: idx, edge:'left'}; };
+    band.appendChild(hL);
+    const hR = document.createElement('div'); hR.className = 'handle right';
+    hR.onpointerdown = (e) => { e.stopPropagation(); e.preventDefault(); try{hR.setPointerCapture(e.pointerId);}catch(err){} dragState = {index: idx, edge:'right'}; };
+    band.appendChild(hR);
+    bandsLayer.appendChild(band);
+  });
+  segCountEl.textContent = segments.length;
+  updateBankLabels();
+}
+scopeInner.addEventListener('pointermove', (e) => {
+  if (!dragState || !audioBuffer) return;
+  const rect = scopeInner.getBoundingClientRect();
+  const pct = Math.min(1, Math.max(0, (e.clientX - rect.left)/rect.width));
+  const t = pct * audioBuffer.duration;
+  const seg = segments[dragState.index];
+  const prev = segments[dragState.index-1], next = segments[dragState.index+1];
+  if (dragState.edge === 'left'){ const minBound = prev ? prev.end : 0; seg.start = Math.min(Math.max(t, minBound), seg.end - 0.03); }
+  else { const maxBound = next ? next.start : audioBuffer.duration; seg.end = Math.max(Math.min(t, maxBound), seg.start + 0.03); }
+  renderBands();
+});
+window.addEventListener('pointerup', () => { dragState = null; });
+
+// Tap real (nu drag de scroll/zoom) pe zonă liberă = adaugă segment nou.
+// Distinge tap-ul de un gest de scroll orizontal, esențial pe mobil.
+let tapCandidate = null;
+const TAP_MAX_MOVE = 10, TAP_MAX_TIME = 400;
+scopeInner.addEventListener('pointerdown', (e) => {
+  if (dragState) return;
+  tapCandidate = { x: e.clientX, y: e.clientY, t: Date.now() };
+});
+scopeInner.addEventListener('pointerup', (e) => {
+  if (dragState || !tapCandidate || !audioBuffer){ tapCandidate = null; return; }
+  const dx = Math.abs(e.clientX - tapCandidate.x);
+  const dy = Math.abs(e.clientY - tapCandidate.y);
+  const dt = Date.now() - tapCandidate.t;
+  tapCandidate = null;
+  if (dx > TAP_MAX_MOVE || dy > TAP_MAX_MOVE || dt > TAP_MAX_TIME) return; // a fost scroll/zoom, nu tap
+
+  const rect = scopeInner.getBoundingClientRect();
+  const pct = (e.clientX - rect.left)/rect.width;
+  const t = pct * audioBuffer.duration;
+  const inside = segments.some(s => t >= s.start && t <= s.end);
+  if (inside) return;
+  const defaultLen = 1.0;
+  let start = Math.max(0, t - defaultLen/2), end = Math.min(audioBuffer.duration, t + defaultLen/2);
+  for (const s of segments){ if (start < s.end && end > s.start){ if (t < s.start) end = Math.min(end, s.start); else start = Math.max(start, s.end); } }
+  if (end - start < 0.05) return;
+  segments.push({start, end}); renderBands(); renderPads();
+});
+
+// ---------- Pad content resolution (auto or override) ----------
+function resolvePadContent(globalIndex){
+  const ov = padOverride[globalIndex];
+  if (ov){
+    if (ov.type === 'segment'){
+      const seg = segments[ov.index];
+      if (!seg) return null;
+      return { buffer: audioBuffer, start: seg.start, end: seg.end, label: `#${ov.index+1}` };
+    }
+    if (ov.type === 'file'){
+      return { buffer: ov.buffer, start: 0, end: ov.buffer.duration, label: ov.name.slice(0,10) };
+    }
+    if (ov.type === 'record'){
+      return { buffer: ov.buffer, start: 0, end: ov.buffer.duration, label: ov.name || 'REC' };
+    }
+  }
+  if (globalIndex < segments.length){
+    const seg = segments[globalIndex];
+    return { buffer: audioBuffer, start: seg.start, end: seg.end, label: `#${globalIndex+1}` };
+  }
+  return null;
+}
+function getMaxUsedIndex(){
+  let max = segments.length - 1;
+  Object.keys(padOverride).forEach(k => { if (+k > max) max = +k; });
+  return max;
+}
+
+// ---------- Pads ----------
+function renderPads(){
+  padGrid.innerHTML = '';
+  const bankStart = currentBank * PADS_PER_BANK;
+  for (let i=0; i<PADS_PER_BANK; i++){
+    const globalIdx = bankStart + i;
+    const pad = document.createElement('div');
+    pad.className = 'pad'; pad.id = `pad-${i}`;
+    const content = audioBuffer ? resolvePadContent(globalIdx) : null;
+    const color = padColor[globalIdx];
+    if (color){ pad.style.setProperty('--pad-color', color); pad.classList.add('assigned'); }
+    const gear = document.createElement('button');
+    gear.className = 'gear'; gear.textContent = '⚙';
+    gear.onclick = (e) => { e.stopPropagation(); openPadEditor(globalIdx); };
+    pad.appendChild(gear);
+    if (content){
+      const num = document.createElement('div'); num.className = 'num'; num.textContent = content.label;
+      const dur = document.createElement('div'); dur.className = 'dur'; dur.textContent = `${((content.end-content.start)*1000).toFixed(0)}ms`;
+      const key = document.createElement('div'); key.className = 'key'; key.textContent = KEY_MAP[i].toUpperCase();
+      pad.appendChild(num); pad.appendChild(dur); pad.appendChild(key);
+    } else {
+      pad.classList.add('empty');
+      const key = document.createElement('div'); key.className = 'key'; key.textContent = KEY_MAP[i].toUpperCase();
+      const num = document.createElement('div'); num.className = 'num'; num.textContent = '—';
+      pad.appendChild(key); pad.appendChild(num);
+    }
+    if (pendingAssignment){ pad.classList.add('assign-target'); pad.classList.remove('empty'); }
+    gear.addEventListener('pointerdown', (e) => e.stopPropagation());
+    pad.addEventListener('pointerdown', (e) => {
+      if (e.target === gear) return;
+      if (pendingAssignment){ assignPendingToPad(globalIdx); return; }
+      if (!content) return;
+      e.preventDefault();
+      try{ pad.setPointerCapture(e.pointerId); }catch(err){}
+      const voiceKey = 'ptr-' + e.pointerId;
+      pad.dataset.voiceKey = voiceKey;
+      padNoteOn(voiceKey, globalIdx);
+    });
+    const releasePad = (e) => {
+      if (pad.dataset.voiceKey){ padNoteOff(pad.dataset.voiceKey); delete pad.dataset.voiceKey; }
+    };
+    pad.addEventListener('pointerup', releasePad);
+    pad.addEventListener('pointercancel', releasePad);
+    padGrid.appendChild(pad);
+  }
+  updateBankLabels();
+}
+function updateBankLabels(){
+  const maxUsed = getMaxUsedIndex();
+  const totalBanks = Math.max(1, Math.ceil((maxUsed+1) / PADS_PER_BANK));
+  bankLetter.textContent = String.fromCharCode(65 + currentBank);
+  const from = currentBank*PADS_PER_BANK + 1;
+  const to = Math.min((currentBank+1)*PADS_PER_BANK, maxUsed+1);
+  bankRange.textContent = `pad-uri ${from}–${Math.max(from,to)} din ${segments.length}`;
+}
+document.getElementById('bankPrev').onclick = () => {
+  const maxUsed = getMaxUsedIndex();
+  const totalBanks = Math.max(1, Math.ceil((maxUsed+1) / PADS_PER_BANK));
+  currentBank = (currentBank - 1 + totalBanks) % totalBanks; renderPads();
+};
+document.getElementById('bankNext').onclick = () => {
+  const maxUsed = getMaxUsedIndex();
+  const totalBanks = Math.max(1, Math.ceil((maxUsed+1) / PADS_PER_BANK));
+  currentBank = (currentBank + 1) % totalBanks; renderPads();
+};
+
+// ---------- Voice engine: hold-to-play + choke per pad ----------
+let activeVoices = {};      // voiceKey -> {source, voiceGain, globalIdx}
+let padActiveVoiceKey = {}; // globalIdx -> voiceKey currently sounding pe acel pad
+
+function setPadHitVisual(globalIdx, isOn){
+  const localIdx = globalIdx - currentBank*PADS_PER_BANK;
+  if (localIdx < 0 || localIdx >= PADS_PER_BANK) return;
+  const padEl = document.getElementById(`pad-${localIdx}`);
+  if (padEl) padEl.classList.toggle('hit', isOn);
+}
+
+function padNoteOn(voiceKey, globalIdx){
+  if (!audioBuffer) return;
+  const content = resolvePadContent(globalIdx);
+  if (!content) return;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  // choke: un singur sunet activ per pad — oprește orice sună deja pe acest pad
+  const existingKey = padActiveVoiceKey[globalIdx];
+  if (existingKey && existingKey !== voiceKey) stopVoice(existingKey);
+  if (activeVoices[voiceKey]) stopVoice(voiceKey);
+
+  const source = audioCtx.createBufferSource();
+  source.buffer = content.buffer;
+  source.playbackRate.value = Math.pow(2, pitchSemitones/12);
+  const voiceGain = audioCtx.createGain(); voiceGain.gain.value = 1;
+  source.connect(voiceGain);
+  voiceGain.connect(masterGain);
+  if (sendDelayVal > 0){ const g = audioCtx.createGain(); g.gain.value = sendDelayVal/100; voiceGain.connect(g); g.connect(delayNode); }
+  if (sendReverbVal > 0){ const g = audioCtx.createGain(); g.gain.value = sendReverbVal/100; voiceGain.connect(g); g.connect(reverbNode); }
+  if (chorusVal > 0){ const g = audioCtx.createGain(); g.gain.value = chorusVal/100; voiceGain.connect(g); g.connect(chorusInput); }
+
+  source.start(0, content.start, content.end - content.start);
+  source.onended = () => {
+    if (activeVoices[voiceKey] && activeVoices[voiceKey].source === source){
+      delete activeVoices[voiceKey];
+      if (padActiveVoiceKey[globalIdx] === voiceKey) delete padActiveVoiceKey[globalIdx];
+      setPadHitVisual(globalIdx, false);
+    }
+  };
+  activeVoices[voiceKey] = { source, voiceGain, globalIdx };
+  padActiveVoiceKey[globalIdx] = voiceKey;
+  setPadHitVisual(globalIdx, true);
+}
+
+function padNoteOff(voiceKey){
+  stopVoice(voiceKey);
+}
+
+function stopVoice(voiceKey){
+  const v = activeVoices[voiceKey];
+  if (!v) return;
+  const now = audioCtx.currentTime;
+  try{
+    v.voiceGain.gain.cancelScheduledValues(now);
+    v.voiceGain.gain.setValueAtTime(v.voiceGain.gain.value, now);
+    v.voiceGain.gain.linearRampToValueAtTime(0.0001, now + 0.015);
+    v.source.stop(now + 0.02);
+  }catch(e){}
+  delete activeVoices[voiceKey];
+  if (padActiveVoiceKey[v.globalIdx] === voiceKey) delete padActiveVoiceKey[v.globalIdx];
+  setPadHitVisual(v.globalIdx, false);
+}
+
+// oprește imediat sunetul unui pad dacă i s-a schimbat conținutul (reasignare/upload nou)
+function chokePad(globalIdx){
+  const key = padActiveVoiceKey[globalIdx];
+  if (key) stopVoice(key);
+}
+
+// ---------- Pad edit modal ----------
+const padModal = document.getElementById('padModal');
+const segPickList = document.getElementById('segPickList');
+const colorSwatches = document.getElementById('colorSwatches');
+const padFileInput = document.getElementById('padFileInput');
+const padFileName = document.getElementById('padFileName');
+let editingPad = null;
+
+function openPadEditor(globalIdx){
+  editingPad = globalIdx;
+  document.getElementById('modalTitle').textContent = `Editează Pad #${globalIdx+1}`;
+  padFileName.textContent = '';
+  segPickList.innerHTML = '';
+  segments.forEach((seg, i) => {
+    const b = document.createElement('button');
+    b.className = 'seg-pick';
+    const ov = padOverride[globalIdx];
+    if (ov && ov.type === 'segment' && ov.index === i) b.classList.add('current');
+    b.textContent = `#${i+1} (${((seg.end-seg.start)*1000).toFixed(0)}ms)`;
+    b.onclick = () => { padOverride[globalIdx] = {type:'segment', index:i}; chokePad(globalIdx); renderPads(); openPadEditor(globalIdx); };
+    segPickList.appendChild(b);
+  });
+  colorSwatches.innerHTML = '';
+  PAD_COLORS.forEach(c => {
+    const sw = document.createElement('div');
+    sw.className = 'swatch'; sw.style.background = c;
+    if (padColor[globalIdx] === c) sw.classList.add('selected');
+    sw.onclick = () => { padColor[globalIdx] = c; renderPads(); openPadEditor(globalIdx); };
+    colorSwatches.appendChild(sw);
+  });
+  padModal.classList.add('open');
+}
+padFileInput.onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file || editingPad === null) return;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const arrBuf = await file.arrayBuffer();
+  const decoded = await audioCtx.decodeAudioData(arrBuf);
+  padOverride[editingPad] = {type:'file', buffer: decoded, name: file.name};
+  padColor[editingPad] = UPLOAD_COLOR;
+  chokePad(editingPad);
+  padFileName.textContent = file.name;
+  renderPads();
+  openPadEditor(editingPad);
+};
+document.getElementById('padResetBtn').onclick = () => {
+  if (editingPad === null) return;
+  chokePad(editingPad);
+  delete padOverride[editingPad]; delete padColor[editingPad];
+  renderPads(); padModal.classList.remove('open');
+};
+document.getElementById('padCloseBtn').onclick = () => { padModal.classList.remove('open'); editingPad = null; };
+padModal.addEventListener('click', (e) => { if (e.target === padModal) { padModal.classList.remove('open'); editingPad = null; } });
+
+document.getElementById('resetAssignBtn').onclick = () => { padOverride = {}; padColor = {}; renderPads(); };
+
+// ---------- Full-track play/pause ----------
+let trackSourceNode = null, trackStartCtxTime = 0, trackOffset = 0, isTrackPlaying = false, playheadRAF = null;
+function playTrack(){
+  if (!audioBuffer) return;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  if (trackOffset >= audioBuffer.duration - 0.02) trackOffset = 0;
+  trackSourceNode = audioCtx.createBufferSource();
+  trackSourceNode.buffer = audioBuffer;
+  trackSourceNode.connect(masterGain);
+  trackSourceNode.onended = () => { if (isTrackPlaying){ isTrackPlaying = false; trackOffset = 0; updatePlayButton(); hidePlayhead(); } };
+  trackStartCtxTime = audioCtx.currentTime;
+  trackSourceNode.start(0, trackOffset);
+  isTrackPlaying = true; updatePlayButton(); playhead.style.display = 'block'; animatePlayhead();
+}
+function pauseTrack(){
+  if (!trackSourceNode) return;
+  trackOffset += audioCtx.currentTime - trackStartCtxTime;
+  isTrackPlaying = false;
+  try{ trackSourceNode.onended = null; trackSourceNode.stop(); }catch(e){}
+  trackSourceNode = null; updatePlayButton(); cancelAnimationFrame(playheadRAF);
+}
+function stopTrack(){
+  if (trackSourceNode){ try{ trackSourceNode.onended = null; trackSourceNode.stop(); }catch(e){} }
+  trackSourceNode = null; isTrackPlaying = false; trackOffset = 0; updatePlayButton(); hidePlayhead(); cancelAnimationFrame(playheadRAF);
+}
+function updatePlayButton(){ playTrackBtn.textContent = isTrackPlaying ? '⏸' : '▶'; }
+function hidePlayhead(){ playhead.style.display = 'none'; }
+function updatePlayheadPosition(){
+  if (!audioBuffer) return;
+  const elapsed = isTrackPlaying ? trackOffset + (audioCtx.currentTime - trackStartCtxTime) : trackOffset;
+  const pct = Math.min(1, elapsed / audioBuffer.duration);
+  playhead.style.left = (pct * waveCanvas.width) + 'px';
+}
+function animatePlayhead(){ if (!isTrackPlaying) return; updatePlayheadPosition(); playheadRAF = requestAnimationFrame(animatePlayhead); }
+playTrackBtn.addEventListener('click', () => { if (!audioBuffer) return; if (isTrackPlaying) pauseTrack(); else playTrack(); });
+
+// ---------- Controls wiring ----------
+threshInput.oninput = () => document.getElementById('valThresh').textContent = threshInput.value + ' dB';
+minSilInput.oninput = () => document.getElementById('valMinSil').textContent = minSilInput.value + ' ms';
+minSegInput.oninput = () => document.getElementById('valMinSeg').textContent = minSegInput.value + ' ms';
+volInput.oninput = () => { document.getElementById('valVol').textContent = volInput.value + '%'; masterGain.gain.value = volInput.value/100; };
+document.getElementById('analyzeBtn').onclick = runAnalysis;
+document.getElementById('resetEditsBtn').onclick = runAnalysis;
+
+document.getElementById('delaySend').oninput = (e) => { sendDelayVal = +e.target.value; document.getElementById('valDelaySend').textContent = sendDelayVal + '%'; };
+document.getElementById('reverbSend').oninput = (e) => { sendReverbVal = +e.target.value; document.getElementById('valReverbSend').textContent = sendReverbVal + '%'; };
+document.getElementById('chorusKnob').oninput = (e) => { chorusVal = +e.target.value; document.getElementById('valChorus').textContent = chorusVal + '%'; };
+document.getElementById('pitchKnob').oninput = (e) => { pitchSemitones = +e.target.value; document.getElementById('valPitch').textContent = (pitchSemitones>0?'+':'') + pitchSemitones + ' st'; };
+
+document.getElementById('fxResetBtn').onclick = () => {
+  sendDelayVal = 0; sendReverbVal = 0; chorusVal = 0; pitchSemitones = 0;
+  document.getElementById('delaySend').value = 0;
+  document.getElementById('reverbSend').value = 0;
+  document.getElementById('chorusKnob').value = 0;
+  document.getElementById('pitchKnob').value = 0;
+  document.getElementById('valDelaySend').textContent = '0%';
+  document.getElementById('valReverbSend').textContent = '0%';
+  document.getElementById('valChorus').textContent = '0%';
+  document.getElementById('valPitch').textContent = '0 st';
+};
+
+// ---------- Recorder rapid (max 10s) ----------
+const recBtn = document.getElementById('recBtn');
+const recTimer = document.getElementById('recTimer');
+const assignBanner = document.getElementById('assignBanner');
+const assignBannerText = document.getElementById('assignBannerText');
+const REC_MAX_MS = 10000;
+let mediaRecorder = null, recChunks = [], recStartTime = 0, recTimerInterval = null, recStream = null;
+
+recBtn.addEventListener('click', () => {
+  if (mediaRecorder && mediaRecorder.state === 'recording'){ stopRecording(); return; }
+  startRecording();
+});
+
+async function startRecording(){
+  try{
+    recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  }catch(e){
+    alert('Nu am putut accesa microfonul. Verifică permisiunile browserului.');
+    return;
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  recChunks = [];
+  mediaRecorder = new MediaRecorder(recStream);
+  mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recChunks.push(e.data); };
+  mediaRecorder.onstop = onRecordingStop;
+  mediaRecorder.start();
+  recBtn.classList.add('recording');
+  recBtn.textContent = '■';
+  recStartTime = Date.now();
+  recTimerInterval = setInterval(() => {
+    const elapsed = (Date.now() - recStartTime)/1000;
+    recTimer.textContent = elapsed.toFixed(1) + ' / 10s';
+    if (elapsed >= REC_MAX_MS/1000) stopRecording();
+  }, 100);
+}
+function stopRecording(){
+  if (mediaRecorder && mediaRecorder.state === 'recording') mediaRecorder.stop();
+  clearInterval(recTimerInterval);
+  recBtn.classList.remove('recording');
+  recBtn.textContent = '●';
+  if (recStream){ recStream.getTracks().forEach(t => t.stop()); recStream = null; }
+}
+async function onRecordingStop(){
+  recTimer.textContent = '0.0 / 10s';
+  if (!recChunks.length) return;
+  const blob = new Blob(recChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+  try{
+    const arrBuf = await blob.arrayBuffer();
+    const decoded = await audioCtx.decodeAudioData(arrBuf);
+    const name = `REC_${new Date().toLocaleTimeString('ro-RO').replace(/:/g,'-')}`;
+    pendingAssignment = { buffer: decoded, name, color: REC_COLOR };
+    assignBannerText.textContent = `Înregistrare gata (${decoded.duration.toFixed(1)}s) — apasă pe un pad pentru a o atribui`;
+    assignBanner.style.display = 'flex';
+    renderPads();
+  }catch(e){
+    alert('Nu am putut procesa înregistrarea.');
+  }
+}
+function assignPendingToPad(globalIdx){
+  if (!pendingAssignment) return;
+  padOverride[globalIdx] = { type:'file', buffer: pendingAssignment.buffer, name: pendingAssignment.name };
+  padColor[globalIdx] = pendingAssignment.color;
+  chokePad(globalIdx);
+  pendingAssignment = null;
+  assignBanner.style.display = 'none';
+  renderPads();
+}
+document.getElementById('assignCancelBtn').onclick = () => { pendingAssignment = null; assignBanner.style.display = 'none'; renderPads(); };
+
+// ---------- MIDI ----------
+if (navigator.requestMIDIAccess){
+  navigator.requestMIDIAccess().then(midi => {
+    function bindInputs(){
+      midi.inputs.forEach(input => { input.onmidimessage = handleMidiMessage; });
+      ledMidi.classList.toggle('on-amber', midi.inputs.size > 0);
+    }
+    bindInputs(); midi.onstatechange = bindInputs;
+  }).catch(() => { ledMidi.classList.remove('on-amber'); });
+}
+function handleMidiMessage(msg){
+  const [cmd, note, vel] = msg.data;
+  const startNote = parseInt(midiStartInput.value, 10) || 36;
+  const localPad = note - startNote;
+  if (localPad < 0 || localPad >= PADS_PER_BANK) return;
+  const isNoteOn = (cmd & 0xf0) === 0x90 && vel > 0;
+  const isNoteOff = (cmd & 0xf0) === 0x80 || ((cmd & 0xf0) === 0x90 && vel === 0);
+  const voiceKey = 'midi-' + note;
+  if (isNoteOn) padNoteOn(voiceKey, currentBank*PADS_PER_BANK + localPad);
+  else if (isNoteOff) padNoteOff(voiceKey);
+}
+
+// ---------- Keyboard fallback ----------
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  const k = e.key.toLowerCase();
+  const localIdx = KEY_MAP.indexOf(k);
+  if (localIdx !== -1) padNoteOn('key-'+k, currentBank*PADS_PER_BANK + localIdx);
+});
+window.addEventListener('keyup', (e) => {
+  const k = e.key.toLowerCase();
+  const localIdx = KEY_MAP.indexOf(k);
+  if (localIdx !== -1) padNoteOff('key-'+k);
+});
+
+renderPads();
+
+// ---------- Mix Player (track/mix complet, fără procesare, suportă fișiere mari) ----------
+const mixDropzone = document.getElementById('mixDropzone');
+const mixInput = document.getElementById('mixInput');
+const mixPlayerBar = document.getElementById('mixPlayerBar');
+const mixPlayBtn = document.getElementById('mixPlayBtn');
+const mixStopBtn = document.getElementById('mixStopBtn');
+const mixFileName = document.getElementById('mixFileName');
+const mixReloadBtn = document.getElementById('mixReloadBtn');
+const mixSeek = document.getElementById('mixSeek');
+const mixTimeCur = document.getElementById('mixTimeCur');
+const mixTimeDur = document.getElementById('mixTimeDur');
+const mixVol = document.getElementById('mixVol');
+
+const mixAudio = new Audio();
+mixAudio.preload = 'metadata';
+mixAudio.volume = 0.9;
+let mixObjectUrl = null;
+let mixSeeking = false;
+
+function fmtMixTime(sec){
+  if (!isFinite(sec) || sec < 0) sec = 0;
+  const m = Math.floor(sec/60);
+  const s = Math.floor(sec%60).toString().padStart(2,'0');
+  return `${m}:${s}`;
+}
+
+mixDropzone.addEventListener('click', () => mixInput.click());
+mixDropzone.addEventListener('dragover', e => { e.preventDefault(); mixDropzone.classList.add('drag'); });
+mixDropzone.addEventListener('dragleave', () => mixDropzone.classList.remove('drag'));
+mixDropzone.addEventListener('drop', e => { e.preventDefault(); mixDropzone.classList.remove('drag'); if (e.dataTransfer.files[0]) loadMixFile(e.dataTransfer.files[0]); });
+mixInput.addEventListener('change', e => { if (e.target.files[0]) loadMixFile(e.target.files[0]); });
+
+function loadMixFile(file){
+  if (mixObjectUrl) URL.revokeObjectURL(mixObjectUrl);
+  mixObjectUrl = URL.createObjectURL(file); // streaming direct din fișier, nu se încarcă tot în memorie
+  mixAudio.src = mixObjectUrl;
+  mixAudio.load();
+  mixFileName.textContent = file.name;
+  mixPlayerBar.style.display = 'block';
+  mixPlayBtn.textContent = '▶';
+}
+mixAudio.addEventListener('loadedmetadata', () => {
+  mixSeek.max = mixAudio.duration || 0;
+  mixTimeDur.textContent = fmtMixTime(mixAudio.duration);
+});
+mixAudio.addEventListener('timeupdate', () => {
+  if (mixSeeking) return;
+  mixSeek.value = mixAudio.currentTime;
+  mixTimeCur.textContent = fmtMixTime(mixAudio.currentTime);
+});
+mixAudio.addEventListener('ended', () => { mixPlayBtn.textContent = '▶'; });
+mixAudio.addEventListener('play', () => { mixPlayBtn.textContent = '⏸'; });
+mixAudio.addEventListener('pause', () => { mixPlayBtn.textContent = '▶'; });
+
+mixPlayBtn.addEventListener('click', () => {
+  if (!mixAudio.src) return;
+  if (mixAudio.paused) mixAudio.play(); else mixAudio.pause();
+});
+mixStopBtn.addEventListener('click', () => {
+  mixAudio.pause();
+  mixAudio.currentTime = 0;
+  mixPlayBtn.textContent = '▶';
+});
+mixSeek.addEventListener('input', () => { mixSeeking = true; mixTimeCur.textContent = fmtMixTime(+mixSeek.value); });
+mixSeek.addEventListener('change', () => { mixAudio.currentTime = +mixSeek.value; mixSeeking = false; });
+mixVol.addEventListener('input', () => { mixAudio.volume = +mixVol.value/100; });
+mixReloadBtn.addEventListener('click', () => {
+  mixAudio.pause(); mixAudio.currentTime = 0; mixAudio.removeAttribute('src'); mixAudio.load();
+  if (mixObjectUrl){ URL.revokeObjectURL(mixObjectUrl); mixObjectUrl = null; }
+  mixPlayerBar.style.display = 'none';
+  mixInput.value = '';
+});
+
+// Verifică dacă există o piesă salvată local dintr-o sesiune anterioară
+(async () => {
+  const saved = await loadLastTrack();
+  if (saved && saved.arrayBuffer){
+    document.getElementById('resumeFilename').textContent = saved.filename || 'piesă salvată';
+    document.getElementById('resumeBanner').style.display = 'flex';
+  }
+})();
+document.getElementById('resumeBtn').onclick = async () => {
+  const saved = await loadLastTrack();
+  if (!saved) return;
+  document.getElementById('resumeBanner').style.display = 'none';
+  const blob = new Blob([saved.arrayBuffer]);
+  const file = new File([blob], saved.filename || 'ultima-piesa.mp3', { type: 'audio/mpeg' });
+  await loadFile(file, { fromMemory: true });
+};
+document.getElementById('resumeDismissBtn').onclick = async () => {
+  await clearLastTrack();
+  document.getElementById('resumeBanner').style.display = 'none';
+};
+</script>
+</body>
+</html>
